@@ -1,5 +1,18 @@
 # Kuo Stereo
 
+[Download Kuo Stereo](https://github.com/javelinmaxx/J-SONIC-KuoStereo/releases/latest) · [Suite](https://github.com/javelinmaxx/J-SONIC-Processor-Suite) · [Build guide](https://github.com/javelinmaxx/J-SONIC-Processor-Suite/blob/master/docs/BUILDING.md)
+
+Build this project in the suite at `projects/KuoStereo`. The parent checkout provides
+JUCE, shared DSP and UI components, and plugin versions. Run build commands from
+the suite root.
+
+```sh
+git clone --recurse-submodules --shallow-submodules --depth 1 https://github.com/javelinmaxx/J-SONIC-Processor-Suite.git
+cd J-SONIC-Processor-Suite
+cmake -S projects/KuoStereo -B build/KuoStereo -DCMAKE_BUILD_TYPE=Release
+cmake --build build/KuoStereo --config Release --target KuoStereo_VST3
+```
+
 Zero Width suspends the shared Velvet convolution tap reads after its Width
 fade reaches silence, while its onset detector and input history stay live for
 Haas protection and reactivation. Bypass keeps both Haas search and Velvet hot.
@@ -74,7 +87,7 @@ ctest --test-dir build-kuo-stereo --output-on-failure
 ```
 
 The Linux and macOS build requirements are the same as the other plug-ins in
-the root [README](../../README.md).
+the root [README](https://github.com/javelinmaxx/J-SONIC-Processor-Suite/blob/master/README.md).
 
 ## Frequency field
 
