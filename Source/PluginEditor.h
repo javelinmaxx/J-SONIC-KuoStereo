@@ -1,4 +1,5 @@
 #pragma once
+#include "../../Shared/CollapsiblePanel.h"
 #include "../../Shared/PresetStrip.h"
 #include "../../Shared/EditorDimming.h"
 #include "../../Shared/PluginGpuRenderer.h"
@@ -31,6 +32,8 @@ public:
     void resized() override;
 
 private:
+    CollapsiblePanel folding;
+    void paintContent (juce::Graphics&);
     pluginGpu::Renderer gpu;
     static constexpr int designWidth = 548, designHeight = 682;
     void timerCallback() override;

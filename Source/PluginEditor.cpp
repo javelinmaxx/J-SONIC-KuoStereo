@@ -1,6 +1,5 @@
 #include "../../Shared/DisplaySmoothing.h"
 #include "PluginEditor.h"
-#include "../../Shared/EditorScaling.h"
 #include "../../Shared/PanelSurface.h"
 #include "../../Shared/EditorTooltips.h"
 #include "../../Shared/KuoPalette.h"
@@ -204,7 +203,12 @@ KuoStereoEditor::KuoStereoEditor (KuoStereoProcessor& p)
         fieldLinks[i]=std::make_unique<State::SliderAttachment> (p.parameters,id,f);
         f.setDoubleClickReturnValue (true,50);
     }
-    editorScaling::enable (*this, designWidth, designHeight);
+    folding.enable (*this, p.parameters, designWidth, designHeight,
+    {
+        { "SMART HAAS", {24,90,500,150}, 320, 12 },
+        { "VELVET WIDTH", {24,250,500,150}, 0, 12, true },
+        { "FREQUENCY FIELD", {24,410,500,248}, 0, 12 }
+    });
     gpu.attach (*this);
     startTimerHz (30);
     dimmer.attach (*this, p.parameters, &bypass);
@@ -233,7 +237,7 @@ void KuoStereoEditor::resized()
     for (size_t i = 0; i < bandSliders.size(); ++i)
         bandSliders[i].setBounds (bandX[i], 482, 16, 100);
 
-    const auto scale = editorScaling::transform (*this, designWidth, designHeight);
+    const auto scale = folding.scale();
     for (int i=0; i<3; ++i)
     {
         field[size_t(i)].setBounds (39+161*i,620,148,20);
@@ -246,14 +250,15 @@ void KuoStereoEditor::resized()
     for (auto& slider : sliders) slider.setTransform (scale);
     for (auto& label : labels) label.setTransform (scale);
     for (auto& slider : bandSliders) slider.setTransform (scale);
+    folding.layout();
 }
 
 void KuoStereoEditor::timerCallback()
 {
     const auto now = juce::Time::getMillisecondCounterHiRes();
-    visualDelay = displaySmoothing::follow (visualDelay,processor.getCurrentDelayMs(),float ((now-displayTime)*.001));
+    if (folding.open (0)) visualDelay = displaySmoothing::follow (visualDelay,processor.getCurrentDelayMs(),float ((now-displayTime)*.001));
     // Smooth the display scale without averaging unrelated stereo samples.
-    for (size_t band = 0; band < scopes.size(); ++band)
+    for (size_t band = 0; folding.open (2) && band < scopes.size(); ++band)
     {
         processor.readScope (int (band),scopes[band]);
         float peak = 0;
@@ -263,17 +268,19 @@ void KuoStereoEditor::timerCallback()
         scopeGain[band] = displaySmoothing::follow (scopeGain[band],gain,float ((now-displayTime)*.001));
     }
     displayTime = now;
-    repaint (editorScaling::repaintArea (*this, designWidth, designHeight,
-                                        { 360, 100, 150, 28 }));
-    repaint (editorScaling::repaintArea (*this, designWidth, designHeight,
-                                        { 39, 470, 446, 124 }));
+    repaint (folding.repaintArea ({ 360, 100, 150, 28 }));
+    repaint (folding.repaintArea ({ 39, 470, 446, 124 }));
 }
 
 void KuoStereoEditor::paint (juce::Graphics& g)
 {
     g.fillAll (background);
+    folding.paint (g, [&] { paintContent (g); });
+}
+
+void KuoStereoEditor::paintContent (juce::Graphics& g)
+{
     g.saveState();
-    g.addTransform (editorScaling::transform (*this, designWidth, designHeight));
     g.setGradientFill (juce::ColourGradient (background.brighter (0.015f), 0, 0,
                                             background.darker (0.06f), 0, designHeight, false));
     g.fillRect (0, 0, designWidth, designHeight);
@@ -303,9 +310,12 @@ void KuoStereoEditor::paint (juce::Graphics& g)
     const auto displayedDelayMs = std::abs (activeDelayMs) < 0.05f ? 0.0f : activeDelayMs;
     g.drawText (juce::String (displayedDelayMs, 1) + " ms", 391, 101, 116, 22,
                 juce::Justification::centredRight);
-    paintScope (g, 0, { 39, 470, 124, 124 });
-    paintScope (g, 1, { 200, 470, 124, 124 });
-    paintScope (g, 2, { 361, 470, 124, 124 });
+    if (folding.open (2) && g.clipRegionIntersects ({39,470,446,124}))
+    {
+        paintScope (g, 0, { 39, 470, 124, 124 });
+        paintScope (g, 1, { 200, 470, 124, 124 });
+        paintScope (g, 2, { 361, 470, 124, 124 });
+    }
     g.setColour (secondary);
     g.setFont (juce::FontOptions (9.0f));
     g.drawText ("BELOW 250 Hz", 39, 601, 148, 16, juce::Justification::centred);
